@@ -53,7 +53,6 @@ describe("Happy Ghast Improvements", () => {
 
     try {
       await ctx.player.useItem();
-      await ctx.runtime.wait(500, { timeoutMs: 2_000 });
 
       await assertMainHandCount(ctx, "minecraft:sugar", 1);
       await assertHappyGhastSpeed(ctx, 1);
@@ -75,7 +74,6 @@ async function assertGroundFeeding(ctx: TeaKitTestContext, food: FoodCase) {
     const ghast = (await ghasts.waitForCount(1, { timeoutMs: 5_000 }))[0];
     await ctx.player.lookAt(pos(0.5, 81.5, 2.5));
     await ctx.player.useItemOnEntity(ghast);
-    await ctx.runtime.wait(500, { timeoutMs: 2_000 });
 
     await assertMainHandCount(ctx, food.item, food.expectedRemaining);
     await assertHappyGhastSpeed(ctx, food.amplifier);
@@ -100,8 +98,11 @@ async function prepareHappyGhast(ctx: TeaKitTestContext, position: TeaKitPositio
   await ctx.commands.assert("/execute if entity @e[type=minecraft:happy_ghast,distance=..8]");
 }
 
+/** Polls, because a slow runner can take longer than any fixed wait to apply the feeding. */
 async function assertMainHandCount(ctx: TeaKitTestContext, item: string, count: number) {
-  await ctx.commands.assert(`/execute if items entity @s weapon.mainhand ${item}[count=${count}]`);
+  const check = `/execute if items entity @s weapon.mainhand ${item}[count=${count}]`;
+  await expect(async () => (await ctx.commands.run(check)).result)
+    .toEventuallyEqual(1, { timeout: "5s", interval: 100 });
 }
 
 async function assertHappyGhastSpeed(ctx: TeaKitTestContext, amplifier: number) {
